@@ -2,6 +2,8 @@
 # 文件：auth.py
 # 功能：处理用户注册、登录、密码找回与偏好设置
 # ==========================================
+import random # 用于生成验证码
+import os     # 用于保存登录状态文件
 import database # 导入数据库模块以便操作数据
 
 def register_account():
@@ -118,3 +120,47 @@ def set_preferences(uid):
     database.user_db[uid]["preferences"] = pref_list # 存入用户信息
     print(f"✅ 偏好设置成功！您关注的分类是: {pref_list}")
     database.add_log(f"用户 {uid} 设置了偏好")
+
+# ================= 新增：手机/第三方登录与自动登录 =================
+def login_by_phone():
+    phone = input("请输入11位手机号: ").strip()
+    print(f"📨 正在向 {phone} 发送验证码...")
+    code = str(random.randint(100000, 999999)) # 生成随机验证码
+    print(f"【模拟短信】您的验证码是: {code}")
+    
+    if input("请输入验证码: ").strip() != code:
+        return print("❌ 验证码错误！"), None
+        
+    # 新手机号自动注册
+    if phone not in database.user_db:
+        database.user_db[phone] = {
+            "password": "123456", "identity": "adult", "member": "normal", 
+            "preferences": [], "avatar": "📱", "nickname": "手机用户"
+        }
+    return phone
+
+def login_by_third_party(platform):
+    print(f"正在唤起 {platform} 授权...")
+    fake_id = f"{platform}_user_{random.randint(100, 999)}"
+    if fake_id not in database.user_db:
+        database.user_db[fake_id] = {
+            "password": "", "identity": "adult", "member": "normal", 
+            "preferences": [], "avatar": "🐧", "nickname": f"{platform}用户"
+        }
+    return fake_id
+
+# 记住登录状态 (Session) 相关函数
+SESSION_FILE = "user_session.txt"
+
+def save_session(uid):
+    with open(SESSION_FILE, "w") as f: f.write(uid)
+
+def clear_session():
+    if os.path.exists(SESSION_FILE): os.remove(SESSION_FILE)
+
+def get_saved_session():
+    if os.path.exists(SESSION_FILE):
+        with open(SESSION_FILE, "r") as f:
+            uid = f.read().strip()
+            if uid in database.user_db: return uid
+    return None
